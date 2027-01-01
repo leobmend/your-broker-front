@@ -8,9 +8,9 @@ import yourBrokerAPI from '../../utils/your.broker.api';
 import myLocalStorage from '../../utils/local.storage';
 
 const Login = ({ setToken }) => {
-  const [nome, setNome] = useState(undefined);
-  const [email, setEmail] = useState(undefined);
-  const [senha, setSenha] = useState(undefined);
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
   const [isSigningUp, setIsSigningUp] = useState(false);
 
   const history = useHistory();

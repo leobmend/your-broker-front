@@ -10,32 +10,45 @@ import List from '../../components/List';
 
 const Investments = ({ token }) => {
   const [user, setUser] = useState({});
-  const [investments, setInvestments] = useState([]);
+  const [investments, setInvestments] = useState(null);
+  const [error, setError] = useState('');
 
   const history = useHistory();
 
-  if (!token) history.push('/');
-
   useEffect(() => {
-    if (!user.nome) {
-      yourBrokerAPI.cliente(token)
-        .then(({ data }) => setUser(data));
+    if (!token) {
+      history.replace('/');
+      return;
     }
-  });
 
-  useEffect(() => {
-    if (user.nome && !investments.length) {
-      yourBrokerAPI.investimentos(token)
-        .then(({ data }) => setInvestments(data));
-    }
-  });
+    Promise.all([yourBrokerAPI.cliente(token), yourBrokerAPI.investimentos(token)])
+      .then(([client, portfolio]) => {
+        if (client.error || portfolio.error) {
+          setError(client.error || portfolio.error);
+          return;
+        }
+        setUser(client.data);
+        setInvestments(portfolio.data.filter((item) => item.qtdeAtivo));
+      })
+      .catch(() => history.replace('/'));
+  }, [token, history]);
+
+  if (error) return <p role="alert">{ error }</p>;
+  if (!investments) return <p role="status">Carregando carteira…</p>;
 
   const renderPage = () => (
     <main className="page Investments">
       <Header user={ user } menu={ { first: 'ativos', second: 'transacoes' } } />
+      { !investments.length && (
+        <p role="status">
+          Sua carteira está vazia.
+          { user.saldo ? ' Escolha uma ação em Ativos Disponíveis.'
+            : ' Para começar, faça um depósito em Depositar / Sacar.' }
+        </p>
+      ) }
       <List
         headers={ ['ticker', 'qtde', 'valor', 'total'] }
-        items={ investments.filter((item) => item.qtdeAtivo).map((item) => (
+        items={ investments.map((item) => (
           {
             ...item,
             valor: moneyFormat(item.valor),

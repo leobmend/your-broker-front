@@ -7,19 +7,23 @@ const getCodClienteFromToken = (token) => {
 };
 
 const api = axios.create({
-  baseURL: 'https://your-broker.herokuapp.com/',
+  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:3001',
+});
+
+const apiError = ({ response }) => ({
+  error: response?.data?.mensagem || 'Não foi possível acessar a API do Your Broker.',
 });
 
 const login = async ({ email, senha }) => (
   api.post('/credenciais/entrar', { email, senha })
     .then(({ data }) => ({ token: data.token }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const signUp = async ({ nome, email, senha }) => (
   api.post('/credenciais/cadastrar', { nome, email, senha })
     .then(({ data }) => ({ token: data.token }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const cliente = async (token) => (
@@ -27,7 +31,7 @@ const cliente = async (token) => (
     `/clientes/${getCodClienteFromToken(token)}`,
     { headers: { Authorization: `bearer ${token}` } },
   ).then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const investimentos = async (token) => (
@@ -35,19 +39,19 @@ const investimentos = async (token) => (
     `/clientes/${getCodClienteFromToken(token)}/investimentos`,
     { headers: { Authorization: `bearer ${token}` } },
   ).then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const ativos = async ({ search = '', pag = 1 }) => (
   api.get(`/ativos?termo=${search}&pag=${pag}`)
     .then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const ativo = async (codAtivo) => (
   api.get(`/ativos/${codAtivo}`)
     .then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const transacao = async (token, { valor, tipo }) => (
@@ -56,7 +60,7 @@ const transacao = async (token, { valor, tipo }) => (
     { valor, tipo },
     { headers: { Authorization: `bearer ${token}` } },
   ).then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const operacao = async (token, { codAtivo, qtdeAtivo, tipo }) => (
@@ -65,7 +69,7 @@ const operacao = async (token, { codAtivo, qtdeAtivo, tipo }) => (
     { codAtivo, qtdeAtivo, tipo },
     { headers: { Authorization: `bearer ${token}` } },
   ).then(({ data }) => ({ data: data.data }))
-    .catch(({ response }) => ({ error: response.data.mensagem }))
+    .catch(apiError)
 );
 
 const yourBrokerAPI = {

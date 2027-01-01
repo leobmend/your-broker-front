@@ -10,7 +10,7 @@ import Transactions from './pages/Transactions';
 import Stock from './pages/Stock';
 
 export default function App() {
-  const [token, setToken] = useState(myLocalStorage.getItem('your-broker-token'));
+  const [token, setToken] = useState(myLocalStorage.getItem('your-broker-token') || '');
 
   return (
     <div className="App">
