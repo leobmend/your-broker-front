@@ -10,64 +10,51 @@ import moneyFormat from '../../utils/money.format';
 
 const Stock = ({ token, match: { params: { codAtivo } } }) => {
   const [user, setUser] = useState({});
-  const [stockInvested, setStockInvested] = useState({});
+  const [held, setHeld] = useState(0);
   const [stock, setStock] = useState({});
   const [quantity, setQuantity] = useState(0);
-
+  const [pending, setPending] = useState(false);
   const history = useHistory();
 
-  if (!token) history.push('/');
-
   useEffect(() => {
-    if (!user.nome) {
-      yourBrokerAPI.cliente(token)
-        .then(({ data }) => setUser(data));
+    if (!token) {
+      history.replace('/');
+      return;
     }
-  });
+    Promise.all([
+      yourBrokerAPI.cliente(token),
+      yourBrokerAPI.investimentos(token),
+      yourBrokerAPI.ativo(codAtivo),
+    ]).then(([client, portfolio, quote]) => {
+      const error = client.error || portfolio.error || quote.error;
+      if (error) {
+        toast.error(error);
+        return;
+      }
+      const position = portfolio.data.find((item) => item.codAtivo === codAtivo);
+      setUser(client.data);
+      setHeld(position?.qtdeAtivo ?? 0);
+      setStock(quote.data);
+    }).catch(() => history.replace('/'));
+  }, [token, codAtivo, history]);
 
-  useEffect(() => {
-    if (user.nome && !stockInvested.codAtivo) {
-      yourBrokerAPI.investimentos(token)
-        .then(({ data }) => {
-          const stockInInvestments = data.find((stockI) => stockI.codAtivo === codAtivo)
-            || { codAtivo, qtdeAtivo: 0 };
-          setStockInvested({ codAtivo, quantity: stockInInvestments.qtdeAtivo });
-        });
+  const operation = async (tipo) => {
+    setPending(true);
+    const { data, error } = await yourBrokerAPI.operacao(
+      token, { codAtivo, qtdeAtivo: quantity, tipo },
+    );
+    setPending(false);
+    if (error) {
+      toast.error(error);
+      return;
     }
-    if (stockInvested.codAtivo && !stock.codAtivo) {
-      yourBrokerAPI.ativo(codAtivo)
-        .then(({ data }) => {
-          setStock(data);
-        });
-    }
-  });
 
-  const operation = (type) => {
-    yourBrokerAPI.operacao(token, { codAtivo, qtdeAtivo: Number(quantity), tipo: type })
-      .then(({ error }) => {
-        if (error) toast.error(error);
-        else {
-          const numberQuantity = Number(quantity);
-          const totalValue = numberQuantity * stock.valor;
-          const newSaldo = user.saldo + (type === 'venda' ? totalValue : -totalValue);
-          const newStockInvested = {
-            ...stockInvested,
-            quantity: stockInvested.quantity
-              + (type === 'venda' ? -numberQuantity : numberQuantity),
-          };
-          const newStock = {
-            ...stock,
-            qtdeAtivo: stock.qtdeAtivo
-              + (type === 'venda' ? numberQuantity : -numberQuantity),
-          };
-          toast.success(
-            `O ${type} concluída com sucesso.`,
-          );
-          setUser({ ...user, saldo: newSaldo });
-          setStockInvested(newStockInvested);
-          setStock(newStock);
-        }
-      });
+    const change = tipo === 'compra' ? data.qtdeAtivo : -data.qtdeAtivo;
+    const cash = Math.round(user.saldo * 100) - change * Math.round(data.valor * 100);
+    setUser({ ...user, saldo: cash / 100 });
+    setHeld(held + change);
+    setStock({ ...stock, valor: data.valor, qtdeAtivo: stock.qtdeAtivo - change });
+    toast.success(`Operação confirmada a ${moneyFormat(data.valor)} por ação.`);
   };
 
   const renderPage = () => (
@@ -79,15 +66,15 @@ const Stock = ({ token, match: { params: { codAtivo } } }) => {
           menu={ { first: 'investimentos', second: 'ativos', third: 'transacoes' } }
         />
         <h4 className="bg">
-          <span className="label">qtde cliente</span>
-          { stockInvested.quantity }
+          <span className="label">minhas ações</span>
+          { held }
         </h4>
         <h4 className="bg">
           <span className="label">qtde corretora</span>
           { stock.qtdeAtivo }
         </h4>
         <h4 className="bg">
-          <span className="label">valor un</span>
+          <span className="label">{ `preço de ${codAtivo}` }</span>
           { moneyFormat(stock.valor) }
         </h4>
         <div className="bg operation">
@@ -103,7 +90,7 @@ const Stock = ({ token, match: { params: { codAtivo } } }) => {
           {
             quantity ? (
               <div>
-                <span className="label">{ quantity ? 'valor total' : '' }</span>
+                <span className="label">total estimado</span>
                 <h4>{ moneyFormat(stock.valor * quantity) }</h4>
               </div>
             ) : <div />
@@ -112,6 +99,7 @@ const Stock = ({ token, match: { params: { codAtivo } } }) => {
             <button
               type="button"
               className="button"
+              disabled={ pending || !stock.codAtivo }
               onClick={ () => operation('compra') }
             >
               Comprar
@@ -119,6 +107,7 @@ const Stock = ({ token, match: { params: { codAtivo } } }) => {
             <button
               type="button"
               className="button"
+              disabled={ pending || !stock.codAtivo }
               onClick={ () => operation('venda') }
             >
               Vender
